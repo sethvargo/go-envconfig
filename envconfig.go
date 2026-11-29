@@ -1084,8 +1084,8 @@ func processField(ctx context.Context, v string, ef reflect.Value, delimiter, se
 
 	// Slices
 	case reflect.Slice:
-		// Special case: []byte
-		if tf.Elem().Kind() == reflect.Uint8 {
+		elem := tf.Elem()
+		if elem.Kind() == reflect.Uint8 && !implementsDecoder(reflect.Zero(reflect.PointerTo(elem))) {
 			ef.SetBytes([]byte(v))
 		} else {
 			vals := strings.Split(v, delimiter)

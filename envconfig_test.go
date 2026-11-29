@@ -109,6 +109,22 @@ func (l *Level) UnmarshalText(text []byte) error {
 	}
 }
 
+type byteLevel uint8
+
+var errUnknownByteLevel = errors.New("unknown byte level")
+
+func (l *byteLevel) EnvDecode(_ context.Context, input string) error {
+	switch input {
+	case "low":
+		*l = 1
+	case "high":
+		*l = 2
+	default:
+		return errUnknownByteLevel
+	}
+	return nil
+}
+
 var (
 	_ encoding.BinaryUnmarshaler = (*CustomStdLibDecodingType)(nil)
 	_ encoding.TextUnmarshaler   = (*CustomStdLibDecodingType)(nil)
@@ -375,6 +391,7 @@ func TestProcessWith(t *testing.T) {
 
 	type byteValue uint8
 	type byteSlice []byteValue
+	type levels []byteLevel
 
 	cases := []struct {
 		name           string
@@ -3541,6 +3558,38 @@ func TestProcessWith(t *testing.T) {
 				Field: byteSlice{104, 195, 169},
 			},
 			lookuper: MapLookuper(nil),
+		},
+
+		{
+			name: "named_byte_slices/decoder",
+			target: &struct {
+				Raw    []byte      `env:"RAW"`
+				Named  []byteValue `env:"RAW"`
+				Levels levels      `env:"LEVELS"`
+			}{},
+			exp: &struct {
+				Raw    []byte      `env:"RAW"`
+				Named  []byteValue `env:"RAW"`
+				Levels levels      `env:"LEVELS"`
+			}{
+				Raw:    []byte("a,b"),
+				Named:  []byteValue{'a', ',', 'b'},
+				Levels: levels{1, 2},
+			},
+			lookuper: MapLookuper(map[string]string{
+				"RAW":    "a,b",
+				"LEVELS": "low,high",
+			}),
+		},
+		{
+			name: "named_byte_slices/decoder_error",
+			target: &struct {
+				Levels []byteLevel `env:"LEVELS"`
+			}{},
+			lookuper: MapLookuper(map[string]string{
+				"LEVELS": "low,unknown",
+			}),
+			err: errUnknownByteLevel,
 		},
 
 		// Issues - this section is specific to reproducing issues
