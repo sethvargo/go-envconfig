@@ -261,7 +261,8 @@ export MYVAR="a,b,c,d" # []string{"a", "b", "c", "d"}
 ```
 
 Note that byte slices are special cased and interpreted as strings from the
-environment.
+environment. When the element type implements a custom decoder, the value is
+split into elements and each element is decoded individually.
 
 
 ### Maps
