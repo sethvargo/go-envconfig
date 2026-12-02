@@ -69,6 +69,9 @@ type DatabaseConfig struct {
 Use the `env` struct tag to define configuration. See the [godoc][] for usage
 examples.
 
+Option names are case-insensitive; option values and environment variable names
+retain their casing.
+
 -   `required` - marks a field as required. If a field is required, decoding
     will error if the environment variable is unset.
 

@@ -4766,13 +4766,11 @@ func TestKeyAndOpts(t *testing.T) {
 			},
 		},
 		{
-			// Preserves existing behavior: a mixed-case value-option name is
-			// matched but not stripped, so the option name leaks into the value.
-			name: "mixed_case_prefix_not_stripped",
+			name: "mixed_case_prefix",
 			tag:  "FIELD,PREFIX=PX_",
 			key:  "FIELD",
 			opts: options{
-				Prefix: "PREFIX=PX_",
+				Prefix: "PX_",
 			},
 		},
 		{
