@@ -26,8 +26,8 @@
 //	  E string `env:""` // error, must specify key
 //	}
 //
-// All built-in types are supported except Func and Chan. If you need to define
-// a custom decoder, implement DecoderCtx:
+// All built-in types are supported except Array, Chan, Func, Interface, and
+// UnsafePointer. If you need to define a custom decoder, implement DecoderCtx:
 //
 //	type MyStruct struct {
 //	  field string
@@ -235,8 +235,9 @@ type keyedLookuper interface {
 //
 //	type MyType string
 //
-//	func (mt MyType) EnvDecode(ctx context.Context, val string) error {
-//	    return "CUSTOM-"+val
+//	func (mt *MyType) EnvDecode(ctx context.Context, val string) error {
+//	    *mt = MyType("CUSTOM-" + val)
+//	    return nil
 //	}
 type DecoderCtx interface {
 	EnvDecode(ctx context.Context, val string) error
