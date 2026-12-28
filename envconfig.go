@@ -792,26 +792,13 @@ func lookup(key string, required bool, defaultValue string, l Lookuper) (string,
 		}
 
 		if defaultValue != "" {
-			// Handle escaped "$" by replacing the value with a character that is
-			// invalid to have in an environment variable. A more perfect solution
-			// would be to re-implement os.Expand to handle this case, but that's been
-			// proposed and rejected in the stdlib. Additionally, the function is
-			// dependent on other private functions in the [os] package, so
-			// duplicating it is toilsome.
-			//
-			// While admittidly a hack, replacing the escaped values with invalid
-			// characters (and then replacing later), is a reasonable solution.
-			defaultValue = strings.ReplaceAll(defaultValue, "\\\\", "\u0000")
-			defaultValue = strings.ReplaceAll(defaultValue, "\\$", "\u0008")
-
 			// Expand the default value. This allows for a default value that maps to
 			// a different environment variable.
-			val = os.Expand(defaultValue, func(i string) string {
-				lookuper := l
-				if v, ok := lookuper.(unwrappableLookuper); ok {
-					lookuper = v.Unwrap()
-				}
-
+			lookuper := l
+			if v, ok := lookuper.(unwrappableLookuper); ok {
+				lookuper = v.Unwrap()
+			}
+			val = expandDefault(defaultValue, func(i string) string {
 				s, ok := lookuper.Lookup(i)
 				if ok {
 					return s
@@ -819,14 +806,37 @@ func lookup(key string, required bool, defaultValue string, l Lookuper) (string,
 				return ""
 			})
 
-			val = strings.ReplaceAll(val, "\u0000", "\\")
-			val = strings.ReplaceAll(val, "\u0008", "$")
-
 			return val, false, true, nil
 		}
 	}
 
 	return val, found, false, nil
+}
+
+// expandDefault expands variable references in a default value like
+// [os.Expand], except that `\\` is a literal backslash and `\$` is a literal
+// dollar sign. Escapes are resolved in the same pass that finds them, so the
+// text of expanded values is never reinterpreted.
+func expandDefault(s string, mapping func(string) string) string {
+	var b strings.Builder
+	start := 0
+	for i := 0; i+1 < len(s); i++ {
+		if s[i] != '\\' {
+			continue
+		}
+		if c := s[i+1]; c == '\\' || c == '$' {
+			b.WriteString(os.Expand(s[start:i], mapping))
+			b.WriteByte(c)
+			i++
+			start = i + 1
+		}
+	}
+	rest := os.Expand(s[start:], mapping)
+	if start == 0 {
+		return rest
+	}
+	b.WriteString(rest)
+	return b.String()
 }
 
 // implementsDecoder reports whether the given value implements any of the

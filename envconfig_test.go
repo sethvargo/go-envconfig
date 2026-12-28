@@ -2046,6 +2046,72 @@ func TestProcessWith(t *testing.T) {
 			}),
 		},
 		{
+			name: "default/expanded_value_keeps_backspace",
+			target: &struct {
+				Field string `env:"FIELD,default=$DEFAULT"`
+			}{},
+			exp: &struct {
+				Field string `env:"FIELD,default=$DEFAULT"`
+			}{
+				Field: "a\bb",
+			},
+			lookuper: MapLookuper(map[string]string{
+				"DEFAULT": "a\bb",
+			}),
+		},
+		{
+			name: "default/expanded_value_keeps_nul",
+			target: &struct {
+				Field string `env:"FIELD,default=$DEFAULT"`
+			}{},
+			exp: &struct {
+				Field string `env:"FIELD,default=$DEFAULT"`
+			}{
+				Field: "a\x00b",
+			},
+			lookuper: MapLookuper(map[string]string{
+				"DEFAULT": "a\x00b",
+			}),
+		},
+		{
+			name: "default/literal_control_bytes_preserved",
+			target: &struct {
+				Field string `env:"FIELD,default=\x00\b"`
+			}{},
+			exp: &struct {
+				Field string `env:"FIELD,default=\x00\b"`
+			}{
+				Field: "\x00\b",
+			},
+			lookuper: MapLookuper(nil),
+		},
+		{
+			name: "default/escape_inside_braces",
+			target: &struct {
+				Field string `env:"FIELD,default=${\\$}"`
+			}{},
+			exp: &struct {
+				Field string `env:"FIELD,default=${\\$}"`
+			}{
+				Field: "$}",
+			},
+			lookuper: MapLookuper(nil),
+		},
+		{
+			name: "default/escaped_dollar_keeps_expanded_backspace",
+			target: &struct {
+				Field string `env:"FIELD,default=\\$$DEFAULT"`
+			}{},
+			exp: &struct {
+				Field string `env:"FIELD,default=\\$$DEFAULT"`
+			}{
+				Field: "$a\bb",
+			},
+			lookuper: MapLookuper(map[string]string{
+				"DEFAULT": "a\bb",
+			}),
+		},
+		{
 			name: "default/slice",
 			target: &struct {
 				Field []string `env:"FIELD,default=foo,bar,baz"`
