@@ -44,7 +44,8 @@ func FuzzProcessWithTypes(f *testing.F) {
 	// Build every combination of pointers, slices, and maps, up to three levels
 	// deep.
 	types := bases
-	for level := bases; len(types) < len(bases)*(1+3+9+27); {
+	level := bases
+	for range 3 {
 		var next []reflect.Type
 		for _, typ := range level {
 			next = append(next,
@@ -67,6 +68,8 @@ func FuzzProcessWithTypes(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, i uint, set bool, val string) {
+		t.Parallel()
+
 		typ := types[i%uint(len(types))]
 		target := reflect.New(reflect.StructOf([]reflect.StructField{
 			{
@@ -81,19 +84,29 @@ func FuzzProcessWithTypes(f *testing.F) {
 			m["FIELD"] = val
 		}
 
-		ctx := context.Background()
+		ctx := t.Context()
 		err := ProcessWith(ctx, &Config{
 			Target:   target.Interface(),
 			Lookuper: MapLookuper(m),
 		})
 		got := target.Elem().Field(0)
 
-		// Unset variables initialize pointers, but never run decoders.
+		// Unset variables never run decoders. Pointers are initialized, unless they
+		// point to a custom decoder that is not a struct.
 		if !set {
 			if err != nil {
 				t.Fatalf("expected no error for unset %s (got %v)", typ, err)
 			}
-			for got.Kind() == reflect.Pointer && !got.IsNil() {
+
+			base, isDecoder := testBaseType(typ)
+			wantNil := isDecoder && base.Kind() != reflect.Struct
+			for got.Kind() == reflect.Pointer {
+				if got, want := got.IsNil(), wantNil; got != want {
+					t.Fatalf("expected unset %s to be nil: %t (got %t)", typ, want, got)
+				}
+				if got.IsNil() {
+					return
+				}
 				got = got.Elem()
 			}
 			if !got.IsZero() {
@@ -117,20 +130,26 @@ func FuzzProcessWithTypes(f *testing.F) {
 	})
 }
 
+// testBaseType returns the type that typ points to, through any number of
+// pointers, and whether it has a custom decoder.
+func testBaseType(typ reflect.Type) (reflect.Type, bool) {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+
+	switch reflect.Zero(reflect.PointerTo(typ)).Interface().(type) {
+	case DecoderCtx, encoding.TextUnmarshaler:
+		return typ, true
+	default:
+		return typ, false
+	}
+}
+
 // testDecode decodes a field of the given type. An empty value sets the field to
 // its zero value, unless there is a custom decoder.
 func testDecode(ctx context.Context, typ reflect.Type, val string) (reflect.Value, error) {
-	base := typ
-	for base.Kind() == reflect.Pointer {
-		base = base.Elem()
-	}
-
-	switch reflect.Zero(reflect.PointerTo(base)).Interface().(type) {
-	case DecoderCtx, encoding.TextUnmarshaler:
-	default:
-		if val == "" {
-			return reflect.Zero(typ), nil
-		}
+	if _, isDecoder := testBaseType(typ); !isDecoder && val == "" {
+		return reflect.Zero(typ), nil
 	}
 	return testDecodeValue(ctx, typ, val)
 }
@@ -158,8 +177,7 @@ func testDecodeValue(ctx context.Context, typ reflect.Type, val string) (reflect
 		if err != nil {
 			return v, err
 		}
-		v.Set(reflect.New(typ.Elem()))
-		v.Elem().Set(elem)
+		v.Set(elem.Addr())
 	case reflect.String:
 		v.SetString(val)
 	case reflect.Int:
