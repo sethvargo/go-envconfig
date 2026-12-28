@@ -1,0 +1,32 @@
+name: 'fuzz'
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: 'read'
+
+jobs:
+  fuzz:
+    runs-on: 'ubuntu-latest'
+    timeout-minutes: 120
+
+    steps:
+      - uses: 'actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0' # ratchet:actions/checkout@v7
+
+      - uses: 'actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e' # ratchet:actions/setup-go@v7
+        with:
+          go-version-file: 'go.mod'
+
+      - run: 'make fuzz FUZZTIME=10m'
+
+      # Commit these files under testdata/fuzz to reproduce the failure.
+      - name: 'Print failing inputs'
+        if: 'failure()'
+        run: |-
+          git ls-files --others -- testdata/fuzz | while read -r f; do
+            echo "== ${f}"
+            cat "${f}"
+          done
