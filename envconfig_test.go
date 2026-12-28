@@ -1111,6 +1111,46 @@ func TestProcessWith(t *testing.T) {
 			}),
 		},
 
+		// Arrays
+		{
+			name: "array/multi",
+			target: &struct {
+				Field [2]int `env:"FIELD"`
+			}{},
+			exp: &struct {
+				Field [2]int `env:"FIELD"`
+			}{
+				Field: [2]int{1, 2},
+			},
+			lookuper: MapLookuper(map[string]string{
+				"FIELD": "1,2",
+			}),
+		},
+		{
+			name: "array/bytes",
+			target: &struct {
+				Field [3]byte `env:"FIELD"`
+			}{},
+			exp: &struct {
+				Field [3]byte `env:"FIELD"`
+			}{
+				Field: [3]byte{'f', 'o', 'o'},
+			},
+			lookuper: MapLookuper(map[string]string{
+				"FIELD": "foo",
+			}),
+		},
+		{
+			name: "array/wrong_length",
+			target: &struct {
+				Field [2]string `env:"FIELD"`
+			}{},
+			errMsg: "expected 2 items, got 1",
+			lookuper: MapLookuper(map[string]string{
+				"FIELD": "foo",
+			}),
+		},
+
 		// Private fields
 		{
 			name: "private/noop",

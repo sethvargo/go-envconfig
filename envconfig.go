@@ -1099,6 +1099,27 @@ func processField(ctx context.Context, v string, ef reflect.Value, delimiter, se
 			ef.Set(s)
 		}
 
+	// Arrays
+	case reflect.Array:
+		elem := tf.Elem()
+		if elem.Kind() == reflect.Uint8 && !implementsDecoder(reflect.Zero(reflect.PointerTo(elem))) {
+			if len(v) != tf.Len() {
+				return fmt.Errorf("expected %d bytes, got %d", tf.Len(), len(v))
+			}
+			reflect.Copy(ef, reflect.ValueOf([]byte(v)))
+		} else {
+			vals := strings.Split(v, delimiter)
+			if len(vals) != tf.Len() {
+				return fmt.Errorf("expected %d items, got %d", tf.Len(), len(vals))
+			}
+			for i, val := range vals {
+				val = strings.TrimSpace(val)
+				if err := processField(ctx, val, ef.Index(i), delimiter, separator, noInit); err != nil {
+					return fmt.Errorf("item %d (%s): %w", i, val, err)
+				}
+			}
+		}
+
 	default:
 		return fmt.Errorf("%w: %s", ErrUnsupportedType, tf)
 	}
