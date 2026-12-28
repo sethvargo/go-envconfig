@@ -15,6 +15,7 @@
 package envconfig
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -65,6 +66,9 @@ func FuzzKeyAndOpts(f *testing.F) {
 		wantKey, wantOpts, wantErr := keyAndOptsEscaped(tag)
 		if got, want := fmt.Sprint(err), fmt.Sprint(wantErr); got != want {
 			t.Fatalf("expected error for %q to be %q (got %q)", tag, want, got)
+		}
+		if got, want := errors.Unwrap(err), errors.Unwrap(wantErr); got != want {
+			t.Fatalf("expected error for %q to wrap %v (got %v)", tag, want, got)
 		}
 		if err != nil {
 			return
