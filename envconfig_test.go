@@ -2098,6 +2098,20 @@ func TestProcessWith(t *testing.T) {
 			lookuper: MapLookuper(nil),
 		},
 		{
+			name: "default/escaped_dollar_keeps_expanded_backspace",
+			target: &struct {
+				Field string `env:"FIELD,default=\\$$DEFAULT"`
+			}{},
+			exp: &struct {
+				Field string `env:"FIELD,default=\\$$DEFAULT"`
+			}{
+				Field: "$a\bb",
+			},
+			lookuper: MapLookuper(map[string]string{
+				"DEFAULT": "a\bb",
+			}),
+		},
+		{
 			name: "default/slice",
 			target: &struct {
 				Field []string `env:"FIELD,default=foo,bar,baz"`
