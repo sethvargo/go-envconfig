@@ -8,6 +8,10 @@ on:
 permissions:
   contents: 'read'
 
+concurrency:
+  group: '${{ github.workflow }}-${{ github.ref }}'
+  cancel-in-progress: true
+
 jobs:
   fuzz:
     runs-on: 'ubuntu-latest'
@@ -25,8 +29,4 @@ jobs:
       # Commit these files under testdata/fuzz to reproduce the failure.
       - name: 'Print failing inputs'
         if: 'failure()'
-        run: |-
-          git ls-files --others -- testdata/fuzz | while read -r f; do
-            echo "== ${f}"
-            cat "${f}"
-          done
+        run: '.github/scripts/print-fuzz-failures.sh'
