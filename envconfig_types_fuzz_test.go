@@ -100,14 +100,13 @@ func FuzzProcessWithTypes(f *testing.F) {
 
 			base, isDecoder := testBaseType(typ)
 			wantNil := isDecoder && base.Kind() != reflect.Struct
-			for got.Kind() == reflect.Pointer {
-				if got, want := got.IsNil(), wantNil; got != want {
-					t.Fatalf("expected unset %s to be nil: %t (got %t)", typ, want, got)
+			if !wantNil {
+				for got.Kind() == reflect.Pointer {
+					if got.IsNil() {
+						t.Fatalf("expected unset %s to be initialized", typ)
+					}
+					got = got.Elem()
 				}
-				if got.IsNil() {
-					return
-				}
-				got = got.Elem()
 			}
 			if !got.IsZero() {
 				t.Errorf("expected unset %s to be zero (got %#v)", typ, got)
