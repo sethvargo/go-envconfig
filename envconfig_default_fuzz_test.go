@@ -48,6 +48,8 @@ func FuzzLookupDefault(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, def, val string) {
+		t.Parallel()
+
 		l := MapLookuper(map[string]string{"KEY": val})
 
 		got, found, usedDefault, err := lookup("MISSING", false, def, l)
