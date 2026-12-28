@@ -20,3 +20,18 @@ test:
 		-timeout=10m \
 		./...
 .PHONY: test
+
+FUZZTIME ?= 30s
+
+# Go can only fuzz one target at a time.
+fuzz:
+	@targets="$$(go test -list=^Fuzz .)" || { echo "$${targets}"; exit 1; }; \
+	for target in $$(echo "$${targets}" | grep ^Fuzz); do \
+		go test \
+			-fuzz="^$${target}$$" \
+			-fuzztime="$(FUZZTIME)" \
+			-run='^$$' \
+			. || failed=1; \
+	done; \
+	exit "$${failed:-0}"
+.PHONY: fuzz
