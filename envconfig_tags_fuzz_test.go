@@ -15,10 +15,9 @@
 package envconfig
 
 import (
-	"errors"
+	"fmt"
 	"strings"
 	"testing"
-	"unicode"
 
 	"github.com/google/go-cmp/cmp"
 )
@@ -29,11 +28,14 @@ func FuzzKeyAndOpts(f *testing.F) {
 		"FIELD",
 		" FIELD ",
 		"bad-name",
+		"bad-name,required",
+		`bad-name,default=a\,b`,
 		"\xff",
 		",required",
 		"FIELD,",
 		"FIELD,required,",
 		"FIELD,unknown",
+		`FIELD,unknown\`,
 		"FIELD,required",
 		"FIELD, overwrite ,decodeunset",
 		"FIELD,NoInit",
@@ -55,18 +57,17 @@ func FuzzKeyAndOpts(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, tag string) {
+		t.Parallel()
+
 		key, opts, err := keyAndOpts(tag)
 
 		// The fast paths must return the same result as splitting the tag.
-		wantKey, wantOpts, wantErr := testKeyAndOpts(tag)
-		if wantErr != nil {
-			if !errors.Is(err, wantErr) {
-				t.Fatalf("expected error for %q to be %v (got %v)", tag, wantErr, err)
-			}
-			return
+		wantKey, wantOpts, wantErr := keyAndOptsEscaped(tag)
+		if got, want := fmt.Sprint(err), fmt.Sprint(wantErr); got != want {
+			t.Fatalf("expected error for %q to be %q (got %q)", tag, want, got)
 		}
 		if err != nil {
-			t.Fatalf("unexpected error for %q: %v", tag, err)
+			return
 		}
 		if got, want := key, wantKey; got != want {
 			t.Errorf("expected key for %q to be %q (got %q)", tag, want, got)
@@ -75,8 +76,11 @@ func FuzzKeyAndOpts(f *testing.F) {
 			t.Errorf("opts for %q mismatch (-want, +got):\n%s", tag, diff)
 		}
 
-		// There is no way to escape a backslash, so these tags cannot be rebuilt.
-		if strings.Contains(opts.Prefix+opts.Delimiter+opts.Separator+opts.Default, `\`) {
+		// A trailing backslash escapes the comma after it, so these values can't be
+		// rebuilt.
+		if strings.HasSuffix(opts.Delimiter, `\`) ||
+			strings.HasSuffix(opts.Prefix, `\`) ||
+			strings.HasSuffix(opts.Separator, `\`) {
 			return
 		}
 
@@ -93,31 +97,6 @@ func FuzzKeyAndOpts(f *testing.F) {
 			t.Errorf("opts for %q mismatch (-want, +got):\n%s", tag, diff)
 		}
 	})
-}
-
-// testKeyAndOpts is a version of keyAndOpts without the fast paths. It returns
-// the sentinel error, if any.
-func testKeyAndOpts(tag string) (string, options, error) {
-	var opts options
-
-	parts := splitString(tag, ",", "\\")
-	key, tagOpts := strings.TrimSpace(parts[0]), parts[1:]
-	if key != "" && !validateEnvName(key) {
-		return "", opts, ErrInvalidEnvvarName
-	}
-
-	for i, o := range tagOpts {
-		isDefault, err := applyTagOption(o, &opts)
-		if err != nil {
-			return "", opts, ErrUnknownOption
-		}
-		if isDefault {
-			o = strings.TrimLeftFunc(strings.Join(tagOpts[i:], ","), unicode.IsSpace)
-			opts.Default = strings.TrimPrefix(o, optDefault)
-			break
-		}
-	}
-	return key, opts, nil
 }
 
 // testBuildTag is the inverse of keyAndOpts.

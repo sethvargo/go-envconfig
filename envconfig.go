@@ -665,25 +665,7 @@ func keyAndOpts(tag string) (string, options, error) {
 	// in a delimiter or default value). This is rare, so fall back to the
 	// allocation-heavier split that resolves escapes.
 	if strings.IndexByte(tag, '\\') != -1 {
-		parts := splitString(tag, ",", "\\")
-		key := strings.TrimSpace(parts[0])
-		if key != "" && !validateEnvName(key) {
-			return "", opts, fmt.Errorf("%q: %w ", key, ErrInvalidEnvvarName)
-		}
-
-		tagOpts := parts[1:]
-		for i, o := range tagOpts {
-			isDefault, err := applyTagOption(o, &opts)
-			if err != nil {
-				return "", opts, err
-			}
-			if isDefault {
-				o = strings.TrimLeftFunc(strings.Join(tagOpts[i:], ","), unicode.IsSpace)
-				opts.Default = strings.TrimPrefix(o, optDefault)
-				break
-			}
-		}
-		return key, opts, nil
+		return keyAndOptsEscaped(tag)
 	}
 
 	// Common path: commas are present but there are no escapes, so the segments
@@ -720,6 +702,32 @@ func keyAndOpts(tag string) (string, options, error) {
 		rest = rest[c+1:]
 	}
 
+	return key, opts, nil
+}
+
+// keyAndOptsEscaped is the version of [keyAndOpts] that resolves escapes. It
+// works for any tag, but allocates more.
+func keyAndOptsEscaped(tag string) (string, options, error) {
+	var opts options
+
+	parts := splitString(tag, ",", "\\")
+	key := strings.TrimSpace(parts[0])
+	if key != "" && !validateEnvName(key) {
+		return "", opts, fmt.Errorf("%q: %w ", key, ErrInvalidEnvvarName)
+	}
+
+	tagOpts := parts[1:]
+	for i, o := range tagOpts {
+		isDefault, err := applyTagOption(o, &opts)
+		if err != nil {
+			return "", opts, err
+		}
+		if isDefault {
+			o = strings.TrimLeftFunc(strings.Join(tagOpts[i:], ","), unicode.IsSpace)
+			opts.Default = strings.TrimPrefix(o, optDefault)
+			break
+		}
+	}
 	return key, opts, nil
 }
 
