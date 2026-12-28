@@ -2086,6 +2086,18 @@ func TestProcessWith(t *testing.T) {
 			lookuper: MapLookuper(nil),
 		},
 		{
+			name: "default/escape_inside_braces",
+			target: &struct {
+				Field string `env:"FIELD,default=${\\$}"`
+			}{},
+			exp: &struct {
+				Field string `env:"FIELD,default=${\\$}"`
+			}{
+				Field: "$}",
+			},
+			lookuper: MapLookuper(nil),
+		},
+		{
 			name: "default/slice",
 			target: &struct {
 				Field []string `env:"FIELD,default=foo,bar,baz"`

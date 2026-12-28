@@ -831,7 +831,11 @@ func expandDefault(s string, mapping func(string) string) string {
 			start = i + 1
 		}
 	}
-	b.WriteString(os.Expand(s[start:], mapping))
+	rest := os.Expand(s[start:], mapping)
+	if start == 0 {
+		return rest
+	}
+	b.WriteString(rest)
 	return b.String()
 }
 
