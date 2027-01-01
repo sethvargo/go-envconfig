@@ -4492,6 +4492,72 @@ func TestValidateEnvName(t *testing.T) {
 	}
 }
 
+func TestNoInitZeroStructDecoder(t *testing.T) {
+	t.Run("explicit", func(t *testing.T) {
+		var target struct {
+			Time *time.Time `env:"TIME,noinit"`
+			URL  **url.URL  `env:"URL,noinit"`
+		}
+		cfg := &Config{
+			Target: &target,
+			Lookuper: MapLookuper(map[string]string{
+				"TIME": "0001-01-01T00:00:00Z",
+				"URL":  "",
+			}),
+		}
+		if err := ProcessWith(t.Context(), cfg); err != nil {
+			t.Fatal(err)
+		}
+		if target.Time == nil || !target.Time.IsZero() {
+			t.Errorf("Time = %v, want initialized zero time", target.Time)
+		}
+		if target.URL == nil || *target.URL == nil || **target.URL != (url.URL{}) {
+			t.Errorf("URL = %v, want a pointer chain to an empty URL", target.URL)
+		}
+	})
+
+	t.Run("default", func(t *testing.T) {
+		var target struct {
+			Time *time.Time `env:"TIME,noinit,default=0001-01-01T00:00:00Z"`
+		}
+		if err := ProcessWith(t.Context(), &Config{Target: &target, Lookuper: MapLookuper(nil)}); err != nil {
+			t.Fatal(err)
+		}
+		if target.Time == nil || !target.Time.IsZero() {
+			t.Errorf("Time = %v, want initialized zero time from default", target.Time)
+		}
+	})
+
+	t.Run("unset", func(t *testing.T) {
+		var target struct {
+			Time *time.Time `env:"TIME,noinit"`
+			URL  *url.URL   `env:"URL,decodeunset,noinit"`
+		}
+		if err := ProcessWith(t.Context(), &Config{Target: &target, Lookuper: MapLookuper(nil)}); err != nil {
+			t.Fatal(err)
+		}
+		if target.Time != nil {
+			t.Errorf("Time = %v, want nil when no value was supplied", target.Time)
+		}
+		if target.URL != nil {
+			t.Errorf("URL = %v, want nil if forced decoding of absent input produces zero", target.URL)
+		}
+	})
+
+	t.Run("decode error", func(t *testing.T) {
+		var target struct {
+			Time *time.Time `env:"TIME,noinit"`
+		}
+		cfg := &Config{Target: &target, Lookuper: MapLookuper(map[string]string{"TIME": "invalid"})}
+		if err := ProcessWith(t.Context(), cfg); err == nil {
+			t.Fatal("ProcessWith accepted an invalid timestamp")
+		}
+		if target.Time != nil {
+			t.Errorf("Time = %v, want nil after a failed decode", target.Time)
+		}
+	})
+}
+
 func TestPrefixLookuperUnwrap(t *testing.T) {
 	t.Parallel()
 
