@@ -445,13 +445,13 @@ func processWith(ctx context.Context, c *Config, path map[reflect.Type]bool) err
 
 		isNilStructPtr := false
 		var nilPtrOrigin, nilPtrChain reflect.Value
-		setNilStruct := func(v reflect.Value, inputProvided bool) {
+		setNilStruct := func(v reflect.Value, nonEmptyInput bool) {
 			if isNilStructPtr {
 				empty := reflect.New(v.Type().Elem()).Interface()
 
-				// A decoder can return a zero value for provided input. Otherwise,
+				// A decoder can return a zero value for non-empty input. Otherwise,
 				// noinit leaves the pointer nil if traversal produced an empty struct.
-				if inputProvided || !reflect.DeepEqual(v.Interface(), empty) || !noInit {
+				if nonEmptyInput || !reflect.DeepEqual(v.Interface(), empty) || !noInit {
 					nilPtrOrigin.Set(nilPtrChain)
 				}
 			}
@@ -536,7 +536,7 @@ func processWith(ctx context.Context, c *Config, path map[reflect.Type]bool) err
 						return fmt.Errorf("%s: %w", tf.Name, err)
 					}
 
-					setNilStruct(ef, found || usedDefault)
+					setNilStruct(ef, val != "")
 					continue
 				}
 			}

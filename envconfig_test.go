@@ -3179,6 +3179,69 @@ func TestProcessWith(t *testing.T) {
 			lookuper: MapLookuper(nil),
 		},
 		{
+			name: "noinit/zero_time",
+			target: &struct {
+				Time *time.Time `env:"TIME,noinit"`
+			}{},
+			exp: &struct {
+				Time *time.Time `env:"TIME,noinit"`
+			}{Time: &time.Time{}},
+			lookuper: MapLookuper(map[string]string{"TIME": "0001-01-01T00:00:00Z"}),
+		},
+		{
+			name: "noinit/zero_time_default",
+			target: &struct {
+				Time *time.Time `env:"TIME,noinit,default=0001-01-01T00:00:00Z"`
+			}{},
+			exp: &struct {
+				Time *time.Time `env:"TIME,noinit,default=0001-01-01T00:00:00Z"`
+			}{Time: &time.Time{}},
+			lookuper: MapLookuper(nil),
+		},
+		{
+			name: "noinit/empty_url",
+			target: &struct {
+				URL **url.URL `env:"URL,noinit"`
+			}{},
+			exp: &struct {
+				URL **url.URL `env:"URL,noinit"`
+			}{},
+			lookuper: MapLookuper(map[string]string{"URL": ""}),
+		},
+		{
+			name: "noinit/empty_expanded_default",
+			target: &struct {
+				URL *url.URL `env:"URL,noinit,default=$OTHER"`
+			}{},
+			exp: &struct {
+				URL *url.URL `env:"URL,noinit,default=$OTHER"`
+			}{},
+			lookuper: MapLookuper(nil),
+		},
+		{
+			name: "noinit/unset_struct_decoders",
+			target: &struct {
+				Time *time.Time `env:"TIME,noinit"`
+				URL  *url.URL   `env:"URL,decodeunset,noinit"`
+			}{},
+			exp: &struct {
+				Time *time.Time `env:"TIME,noinit"`
+				URL  *url.URL   `env:"URL,decodeunset,noinit"`
+			}{},
+			lookuper: MapLookuper(nil),
+		},
+		{
+			name: "noinit/invalid_time",
+			target: &struct {
+				Time *time.Time `env:"TIME,noinit"`
+			}{},
+			exp: &struct {
+				Time *time.Time `env:"TIME,noinit"`
+			}{},
+			lookuper: MapLookuper(map[string]string{"TIME": "invalid"}),
+			errMsg:   "Time: ",
+		},
+		{
 			name: "noinit/init_when_sub_fields_set",
 			target: &struct {
 				Sub *struct {
@@ -4490,72 +4553,6 @@ func TestValidateEnvName(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestNoInitZeroStructDecoder(t *testing.T) {
-	t.Run("explicit", func(t *testing.T) {
-		var target struct {
-			Time *time.Time `env:"TIME,noinit"`
-			URL  **url.URL  `env:"URL,noinit"`
-		}
-		cfg := &Config{
-			Target: &target,
-			Lookuper: MapLookuper(map[string]string{
-				"TIME": "0001-01-01T00:00:00Z",
-				"URL":  "",
-			}),
-		}
-		if err := ProcessWith(t.Context(), cfg); err != nil {
-			t.Fatal(err)
-		}
-		if target.Time == nil || !target.Time.IsZero() {
-			t.Errorf("Time = %v, want initialized zero time", target.Time)
-		}
-		if target.URL == nil || *target.URL == nil || **target.URL != (url.URL{}) {
-			t.Errorf("URL = %v, want a pointer chain to an empty URL", target.URL)
-		}
-	})
-
-	t.Run("default", func(t *testing.T) {
-		var target struct {
-			Time *time.Time `env:"TIME,noinit,default=0001-01-01T00:00:00Z"`
-		}
-		if err := ProcessWith(t.Context(), &Config{Target: &target, Lookuper: MapLookuper(nil)}); err != nil {
-			t.Fatal(err)
-		}
-		if target.Time == nil || !target.Time.IsZero() {
-			t.Errorf("Time = %v, want initialized zero time from default", target.Time)
-		}
-	})
-
-	t.Run("unset", func(t *testing.T) {
-		var target struct {
-			Time *time.Time `env:"TIME,noinit"`
-			URL  *url.URL   `env:"URL,decodeunset,noinit"`
-		}
-		if err := ProcessWith(t.Context(), &Config{Target: &target, Lookuper: MapLookuper(nil)}); err != nil {
-			t.Fatal(err)
-		}
-		if target.Time != nil {
-			t.Errorf("Time = %v, want nil when no value was supplied", target.Time)
-		}
-		if target.URL != nil {
-			t.Errorf("URL = %v, want nil if forced decoding of absent input produces zero", target.URL)
-		}
-	})
-
-	t.Run("decode error", func(t *testing.T) {
-		var target struct {
-			Time *time.Time `env:"TIME,noinit"`
-		}
-		cfg := &Config{Target: &target, Lookuper: MapLookuper(map[string]string{"TIME": "invalid"})}
-		if err := ProcessWith(t.Context(), cfg); err == nil {
-			t.Fatal("ProcessWith accepted an invalid timestamp")
-		}
-		if target.Time != nil {
-			t.Errorf("Time = %v, want nil after a failed decode", target.Time)
-		}
-	})
 }
 
 func TestPrefixLookuperUnwrap(t *testing.T) {
