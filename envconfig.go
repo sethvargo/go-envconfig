@@ -445,14 +445,13 @@ func processWith(ctx context.Context, c *Config, path map[reflect.Type]bool) err
 
 		isNilStructPtr := false
 		var nilPtrOrigin, nilPtrChain reflect.Value
-		setNilStruct := func(v reflect.Value) {
+		setNilStruct := func(v reflect.Value, nonEmptyInput bool) {
 			if isNilStructPtr {
 				empty := reflect.New(v.Type().Elem()).Interface()
 
-				// If a struct (after traversal) equals to the empty value, it means
-				// nothing was changed in any sub-fields. With the noinit opt, we skip
-				// setting the empty value to the original struct pointer (keep it nil).
-				if !reflect.DeepEqual(v.Interface(), empty) || !noInit {
+				// A decoder can return a zero value for non-empty input. Otherwise,
+				// noinit leaves the pointer nil if traversal produced an empty struct.
+				if nonEmptyInput || !reflect.DeepEqual(v.Interface(), empty) || !noInit {
 					nilPtrOrigin.Set(nilPtrChain)
 				}
 			}
@@ -520,7 +519,7 @@ func processWith(ctx context.Context, c *Config, path map[reflect.Type]bool) err
 				// guard on the non-struct path below so that decoder types like
 				// time.Time and url.URL respect existing values.
 				if (pointerWasSet || !ef.Elem().IsZero()) && !overwrite && implementsDecoder(ef) {
-					setNilStruct(ef)
+					setNilStruct(ef, false)
 					continue
 				}
 
@@ -537,7 +536,7 @@ func processWith(ctx context.Context, c *Config, path map[reflect.Type]bool) err
 						return fmt.Errorf("%s: %w", tf.Name, err)
 					}
 
-					setNilStruct(ef)
+					setNilStruct(ef, val != "")
 					continue
 				}
 			}
@@ -545,7 +544,7 @@ func processWith(ctx context.Context, c *Config, path map[reflect.Type]bool) err
 			// A struct with its own decoder has no fields to initialize. Walking it
 			// when unset would materialize inner pointers like url.URL.User.
 			if implementsDecoder(ef) {
-				setNilStruct(ef)
+				setNilStruct(ef, false)
 				continue
 			}
 
@@ -568,7 +567,7 @@ func processWith(ctx context.Context, c *Config, path map[reflect.Type]bool) err
 				return fmt.Errorf("%s: %w", tf.Name, err)
 			}
 
-			setNilStruct(ef)
+			setNilStruct(ef, false)
 			continue
 		}
 
